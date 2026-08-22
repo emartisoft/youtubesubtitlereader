@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <style>
+    body {
+      width: 260px;
+      padding: 16px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background-color: #ffffff;
+      color: #333;
+      /* Grid Background */
+      background-image: 
+        linear-gradient(to right, #f2f2f2 1px, transparent 1px),
+        linear-gradient(to bottom, #f2f2f2 1px, transparent 1px);
+      background-size: 10px 10px;
+    }
+    h3 { margin-top: 0; color: #cc0000; font-size: 18px; margin-bottom: 20px; text-align: center; background-color: white; padding: 5px; border-radius: 5px; }
+    
+    .section { margin-bottom: 16px; background-color: rgba(255, 255, 255, 0.8); padding: 10px; border-radius: 8px; border: 1px solid #ddd; }
+    label { display: block; margin-bottom: 6px; font-weight: 500; font-size: 14px; }
+    
+    /* Toggle Switch */
+    .switch { position: relative; display: inline-block; width: 40px; height: 20px; margin-right: 10px; }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #ccc; transition: .4s; border-radius: 20px; }
+    .slider:before { position: absolute; content: ""; height: 16px; width: 16px; left: 2px; bottom: 2px; background-color: white; transition: .4s; border-radius: 50%; }
+    input:checked + .slider { background-color: #cc0000; }
+    input:checked + .slider:before { transform: translateX(20px); }
+
+    /* Inputs */
+    select, input[type="range"] { width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 6px; box-sizing: border-box; }
+    #speedValue, #pitchValue { font-weight: bold; color: #cc0000; margin-left: 8px; }
+
+    /* Info List */
+    .info-section { font-size: 12px; color: #555; margin-top: -6px; margin-bottom: 15px; }
+    .info-list { margin: 0; padding-left: 18px; line-height: 1.4; }
+    .info-list li { margin-bottom: 4px; }
+    .info-list li:last-child { margin-bottom: 0; }
+  </style>
+</head>
+<body>
+  <h3>YouTube Subtitle Reader</h3>
+  
+  <div class="section">
+    <label class="switch">
+      <input type="checkbox" id="toggleSwitch" checked>
+      <span class="slider"></span>
+    </label>
+    <span style="font-size: 14px; font-weight: 500;" id="statusText">ON</span>
+  </div>
+
+  <div class="section info-section">
+    <ul class="info-list">
+      <li>Please enable captions to use this extension.</li>
+      <li>Lower the YouTube video volume for better clarity.</li>
+      <li>Select a voice matching the language of the subtitles.</li>
+    </ul>
+  </div>
+
+  <div class="section">
+    <label for="voiceSelect">Voice:</label>
+    <select id="voiceSelect"></select>
+  </div>
+  
+  <div class="section">
+    <label for="speedRange">Reading Speed: <span id="speedValue">1.5</span></label>
+    <input type="range" id="speedRange" min="0.5" max="3.0" step="0.1" value="1.5">
+  </div>
+  
+  <div class="section">
+    <label for="pitchRange">Pitch: <span id="pitchValue">1.0</span></label>
+    <input type="range" id="pitchRange" min="0.0" max="2.0" step="0.1" value="1.0">
+  </div>
+
+  <div style="font-size: 11px; color: #888; text-align: center; margin-top: 20px;">
+    (C) 2026 Coded by emarti, Murat Özdemir<br>
+    Released under the MIT License
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>
