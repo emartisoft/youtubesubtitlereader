@@ -69,18 +69,16 @@ function updateSettings() {
     pitchValue.textContent = pitch;
     chrome.storage.local.set({ speed: speed, pitch: pitch, selectedVoice: selectedVoice, delayTolerance: delayTolerance, isActive: isActive });
 
-    chrome.tabs.query({active: true, currentWindow: true}, (tabs) => {
-        if (tabs.length === 0) return;
-        chrome.tabs.sendMessage(tabs[0].id, {
-            type: 'updateSettings',
-            speed: speed,
-            pitch: pitch,
-            voiceName: selectedVoice,
-            delayTolerance: delayTolerance,
-            isActive: isActive
-        }).catch(() => {
-            // Silently ignore connection errors
-        });
+    // Background service worker mesajı offscreen dokümana relay eder
+    chrome.runtime.sendMessage({
+        type: 'updateSettings',
+        speed: speed,
+        pitch: pitch,
+        voiceName: selectedVoice,
+        delayTolerance: delayTolerance,
+        isActive: isActive
+    }).catch(() => {
+        // Silently ignore connection errors
     });
 }
 
