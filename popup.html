@@ -4,22 +4,34 @@
   <meta charset="UTF-8">
   <style>
     body {
-      width: 260px;
+      width: 520px;
       padding: 16px;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
       background-color: #ffffff;
       color: #333;
+      box-sizing: border-box;
       /* Grid Background */
       background-image: 
         linear-gradient(to right, #f2f2f2 1px, transparent 1px),
         linear-gradient(to bottom, #f2f2f2 1px, transparent 1px);
       background-size: 10px 10px;
     }
-    h3 { margin-top: 0; color: #cc0000; font-size: 18px; margin-bottom: 20px; text-align: center; background-color: white; padding: 5px; border-radius: 5px; }
-    
-    .section { margin-bottom: 16px; background-color: rgba(255, 255, 255, 0.8); padding: 10px; border-radius: 8px; border: 1px solid #ddd; }
+    /* Başlık satırı: anahtar solda, başlık ortada */
+    .header { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+    .header-side { flex: 1; }
+    h3 { flex: 2; margin: 0; color: #cc0000; font-size: 18px; text-align: center; background-color: transparent; padding: 5px; border-radius: 5px; }
+
+    .section { margin-bottom: 16px; background-color: rgba(255, 255, 255, 0.8); padding: 10px; border-radius: 8px; border: 1px solid #ddd; box-sizing: border-box; }
     label { display: block; margin-bottom: 6px; font-weight: 500; font-size: 14px; }
-    
+
+    /* Satır yerleşimi: iki bölümü yan yana koyar */
+    .row { display: flex; gap: 12px; align-items: stretch; }
+    .row .section { flex: 1; }
+
+    /* Güç grubu: anahtar + durum etiketi yatayda hizalı */
+    .power-group { display: flex; align-items: center; }
+    .status-text { font-size: 14px; font-weight: 500; }
+
     /* Toggle Switch */
     .switch { position: relative; display: inline-block; width: 40px; height: 20px; margin-right: 10px; }
     .switch input { opacity: 0; width: 0; height: 0; }
@@ -33,21 +45,51 @@
     #speedValue, #pitchValue { font-weight: bold; color: #cc0000; margin-left: 8px; }
 
     /* Info List */
-    .info-section { font-size: 12px; color: #555; margin-top: -6px; margin-bottom: 15px; }
-    .info-list { margin: 0; padding-left: 18px; line-height: 1.4; }
-    .info-list li { margin-bottom: 4px; }
+    .info-section { font-size: 12px; color: #555; }
+    .info-list { margin: 0; padding-left: 18px; line-height: 1.4; columns: 2; column-gap: 24px; }
+    .info-list li { margin-bottom: 4px; break-inside: avoid; }
     .info-list li:last-child { margin-bottom: 0; }
+
+    .footer { font-size: 11px; color: #888; text-align: center; margin-top: 20px; }
   </style>
 </head>
 <body>
-  <h3>YouTube Subtitle Reader</h3>
-  
+  <div class="header">
+    <div class="header-side power-group">
+      <label class="switch">
+        <input type="checkbox" id="toggleSwitch" checked>
+        <span class="slider"></span>
+      </label>
+      <span class="status-text" id="statusText">ON</span>
+    </div>
+    <h3>YouTube Subtitle Reader</h3>
+    <div class="header-side"></div>
+  </div>
+
   <div class="section">
-    <label class="switch">
-      <input type="checkbox" id="toggleSwitch" checked>
-      <span class="slider"></span>
-    </label>
-    <span style="font-size: 14px; font-weight: 500;" id="statusText">ON</span>
+    <label for="voiceSelect">Voice:</label>
+    <select id="voiceSelect"></select>
+  </div>
+
+  <div class="row">
+    <div class="section">
+      <label for="speedRange">Reading Speed: <span id="speedValue">1.5</span></label>
+      <input type="range" id="speedRange" min="0.5" max="3.0" step="0.1" value="1.5">
+    </div>
+
+    <div class="section">
+      <label for="pitchRange">Pitch: <span id="pitchValue">1.0</span></label>
+      <input type="range" id="pitchRange" min="0.0" max="2.0" step="0.1" value="1.0">
+    </div>
+  </div>
+
+  <div class="section">
+    <label for="toleranceSelect">Delay Tolerance:</label>
+    <select id="toleranceSelect">
+      <option value="low">Low - stay current, skip stale</option>
+      <option value="medium">Medium - balanced</option>
+      <option value="high">High - read everything</option>
+    </select>
   </div>
 
   <div class="section info-section">
@@ -58,22 +100,7 @@
     </ul>
   </div>
 
-  <div class="section">
-    <label for="voiceSelect">Voice:</label>
-    <select id="voiceSelect"></select>
-  </div>
-  
-  <div class="section">
-    <label for="speedRange">Reading Speed: <span id="speedValue">1.5</span></label>
-    <input type="range" id="speedRange" min="0.5" max="3.0" step="0.1" value="1.5">
-  </div>
-  
-  <div class="section">
-    <label for="pitchRange">Pitch: <span id="pitchValue">1.0</span></label>
-    <input type="range" id="pitchRange" min="0.0" max="2.0" step="0.1" value="1.0">
-  </div>
-
-  <div style="font-size: 11px; color: #888; text-align: center; margin-top: 20px;">
+  <div class="footer">
     (C) 2026 Coded by emarti, Murat Özdemir<br>
     Released under the MIT License
   </div>
