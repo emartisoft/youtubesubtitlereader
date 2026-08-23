@@ -46,6 +46,12 @@ const MERGE_CHAR_LIMIT = 220;         // utterance birleştirme/bölme sınırı
 const DUPLICATE_GUARD_MS = 4000;      // aynı metin bu süre içinde tekrar gelirse atla
 const WORDS_PER_SECOND = 2.8;         // rate=1 için tahmini okuma hızı
 
+// Ses motoru hata yeniden deneme sınırı (sonsuz döngüyü önler)
+let errorRetryCount = 0;
+let lastErrorRetryTime = 0;
+const ERROR_RETRY_WINDOW_MS = 15000;
+const MAX_ERROR_RETRIES = 4;
+
 // ==============================
 // Ayar yükleme & mesajlar
 // ==============================
@@ -62,6 +68,8 @@ function applySettings(s) {
     delayTolerance = s.delayTolerance || 'medium';
     isActive = s.isActive === true;
 
+    console.log('[SubReader] Ayarlar:', { isActive, speed, pitch, voice: selectedVoiceName, tolerance: delayTolerance });
+
     if (!isActive) {
         stopAllSpeech();
     } else if (!wasActive && isActive) {
@@ -72,57 +80,79 @@ function applySettings(s) {
 
 // Açılışta mevcut ayarları iste (background storage'dan okuyup döner)
 chrome.runtime.sendMessage({ type: 'SETTINGS_REQUEST' })
-    .then((settings) => applySettings(settings))
-    .catch(() => {});
+    .then((settings) => {
+        console.log('[SubReader] Başlangıç ayarları alındı');
+        applySettings(settings);
+    })
+    .catch((e) => console.warn('[SubReader] Ayarlar alınamadı:', e && e.message));
 
 chrome.runtime.onMessage.addListener((request) => {
     if (!request) return;
 
     switch (request.type) {
         case 'CAPTION_TEXT':
-            noteTab(request.tabId);
+            // Aktif olmayan sekmeden gelen metinler yok sayılır
+            if (!claimTab(request.tabId)) break;
             if (isActive) handleCaptionUpdate(request.text || "");
             break;
 
         case 'VIDEO_STATE':
-            noteTab(request.tabId);
-            isVideoPaused = request.paused === true;
-            if (isVideoPaused) {
-                synth.pause();
-            } else {
+            if (request.paused === false) {
+                // Oynatma sinyali: farklı sekmeden geldiyse aktif sekme değişir
+                if (request.tabId !== null && request.tabId !== undefined &&
+                    currentTabId !== null && currentTabId !== request.tabId) {
+                    console.log('[SubReader] Aktif sekme değişti:', currentTabId, '→', request.tabId);
+                    resetPlaybackState();
+                }
+                noteTab(request.tabId);
+                isVideoPaused = false;
                 synth.resume();
                 scheduleSoloFlush();
                 processSpeechQueue();
+            } else {
+                // Duraklatma YALNIZCA aktif sekmeden uygulanır; aksi halde arka
+                // plandaki başka sekmenin pause'u tüm sesi dondurur
+                if (!claimTab(request.tabId)) break;
+                isVideoPaused = true;
+                synth.pause();
             }
             break;
 
         case 'SEEKED':
-            noteTab(request.tabId);
+            if (!claimTab(request.tabId)) break;
             resetPlaybackState();
             break;
 
         case 'RESET':
-            noteTab(request.tabId);
+            if (!claimTab(request.tabId)) break;
             resetPlaybackState();
             break;
 
         case 'SETTINGS':
         case 'updateSettings':
-            noteTab(request.tabId);
             applySettings(request);
             break;
     }
 });
 
+// Sekme üyeliği: bilinen bir aktif sekme varken diğer sekmelerin sıradan
+// mesajları reddedilir; yalnızca 'play' sinyali aktif sekmeyi devralır.
+function claimTab(tabId) {
+    if (tabId === null || tabId === undefined) return true; // popup/sw kaynaklı
+    if (currentTabId === null || currentTabId === tabId) {
+        currentTabId = tabId;
+        return true;
+    }
+    return false;
+}
+
 function noteTab(tabId) {
     if (tabId === null || tabId === undefined) return;
-    if (currentTabId !== null && currentTabId !== tabId) {
-        resetPlaybackState();
-    }
     currentTabId = tabId;
 }
 
 function stopAllSpeech() {
+    console.log('[SubReader] stopAllSpeech (kapatma/reset)');
     synth.cancel();
     speechQueue = [];
     sentenceBuffer = "";
@@ -306,7 +336,10 @@ function processSpeechQueue() {
     if (selectedVoiceName && selectedVoiceName !== 'SYSTEM_DEFAULT') {
         const voice = getVoiceByName(selectedVoiceName);
         if (voice) utterance.voice = voice;
+        else console.warn('[SubReader] Ses bulunamadı:', selectedVoiceName, '— varsayılan kullanılıyor');
     }
+
+    console.log(`[SubReader] Konuşuyor (rate=${utterance.rate.toFixed(2)}, kuyruk=${speechQueue.length}):`, `"${String(textToSpeak).slice(0, 60)}"`);
 
     activeUtterances.add(utterance);
 
@@ -330,8 +363,25 @@ function processSpeechQueue() {
 
     utterance.onend = cleanup;
     utterance.onerror = (e) => {
-        console.warn("Speech error:", e);
-        cleanup();
+        const kind = e && e.error ? e.error : 'unknown';
+        // stopAllSpeech/resetPlaybackState kaynaklı iptaller beklenen durum
+        const benign = kind === 'canceled' || kind === 'interrupted';
+        if (!benign) {
+            console.warn(`Speech error [${kind}] text: "${String(textToSpeak).slice(0, 80)}"`);
+            cleanup();
+
+            // Geçici ses motoru hatalarında aynı metni yeniden dene (döngüye karşı sınırlı)
+            const now = Date.now();
+            if (now - lastErrorRetryTime > ERROR_RETRY_WINDOW_MS) errorRetryCount = 0;
+            lastErrorRetryTime = now;
+            if (errorRetryCount < MAX_ERROR_RETRIES && isActive && !isVideoPaused) {
+                errorRetryCount++;
+                speechQueue.unshift(textToSpeak);
+                setTimeout(processSpeechQueue, 300);
+            }
+        } else {
+            cleanup();
+        }
     };
 
     try {
@@ -411,6 +461,8 @@ function handleCaptionUpdate(rawText) {
 
     if (!cleanText || cleanText === lastKnownText) return;
 
+    console.log('[SubReader] Altyazı geldi:', `"${cleanText.slice(0, 60)}"`);
+
     const addedPart = extractNewWords(lastKnownText, cleanText);
 
     // Caption bloğu değiştiğinde anında flush yok: biriktir.
@@ -439,6 +491,7 @@ function handleCaptionUpdate(rawText) {
 }
 
 function resetPlaybackState() {
+    console.log('[SubReader] resetPlaybackState');
     synth.cancel();
     speechQueue = [];
     sentenceBuffer = "";

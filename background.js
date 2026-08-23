@@ -48,13 +48,14 @@ async function ensureOffscreenDocument() {
             reasons: ['AUDIO_PLAYBACK'],
             justification: 'Reads YouTube subtitles aloud using text-to-speech.'
         });
+        console.log('[SubReader SW] Offscreen doküman oluşturuldu');
 
         // Yeni doküman storage'a erişemediği için mevcut ayarları bildir
         const settings = await getMappedSettings();
         await chrome.runtime.sendMessage({ type: 'SETTINGS', ...settings }).catch(() => {});
     } catch (e) {
         // "Only a single offscreen document may be created" — yarış durumunda zararsız
-        console.warn('offscreen createDocument:', e);
+        console.warn('[SubReader SW] createDocument:', e && e.message);
     }
 }
 
@@ -71,9 +72,10 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
     const tabId = sender.tab ? sender.tab.id : null;
     const type = normalizeType(message.type);
+    console.log('[SubReader SW] relay:', type, 'tab:', tabId);
 
     ensureOffscreenDocument()
-        .catch((e) => console.error('ensureOffscreenDocument:', e))
+        .catch((e) => console.error('[SubReader SW] ensureOffscreenDocument:', e))
         .finally(() => {
             chrome.runtime.sendMessage({ ...message, type, tabId }).catch(() => {
                 // Offscreen henüz hazır değilse mesaj düşer; altyazı akışı yenilerini gönderir

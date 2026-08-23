@@ -6,11 +6,48 @@
 
 let isActive = false;
 let lastSentRawText = "";
+let ctxBroken = false;
+let captionSendCount = 0;
+
+// Extension reload/güncelleme sonrası eski script örneğinin chrome.runtime'ı
+// geçersizleşir; erişim denemesi senkron "Extension context invalidated" fırlatır.
+function extAlive() {
+    if (ctxBroken) return false;
+    try {
+        if (!chrome.runtime || !chrome.runtime.id) {
+            ctxBroken = true;
+            stopContentSide();
+            return false;
+        }
+        return true;
+    } catch (e) {
+        ctxBroken = true;
+        stopContentSide();
+        return false;
+    }
+}
+
+function stopContentSide() {
+    try { observer.disconnect(); } catch (e) { /* yoksay */ }
+    try { clearInterval(captionPollTimer); } catch (e) { /* yoksay */ }
+}
 
 function sendToOffscreen(type, extra = {}) {
-    chrome.runtime.sendMessage({ type, ...extra }).catch(() => {
-        // Background/offscreen hazır değilse sessizce yoksay
-    });
+    if (!extAlive()) return;
+    try {
+        if (type === 'CAPTION_TEXT') {
+            captionSendCount++;
+            if (captionSendCount === 1 || captionSendCount % 20 === 0) {
+                console.log(`[SubReader CS] #${captionSendCount} CAPTION_TEXT gönderildi`);
+            }
+        }
+        chrome.runtime.sendMessage({ type, ...extra }).catch(() => {
+            // Background/offscreen hazır değilse sessizce yoksay
+        });
+    } catch (e) {
+        ctxBroken = true;
+        stopContentSide();
+    }
 }
 
 chrome.storage.local.get(['isActive'], (result) => {
@@ -43,7 +80,7 @@ function toggleCaptions(shouldEnable, attempt = 0) {
 // ==============================
 const observer = new MutationObserver(() => {
     // Gizliyken altyazı DOM'u donar; o durumda beslemeyi clock poller yapar
-    if (document.visibilityState !== 'visible') return;
+    if (!extAlive() || document.visibilityState !== 'visible') return;
 
     const segments = document.querySelectorAll('.ytp-caption-segment');
     const rawText = Array.from(segments).map(s => s.textContent).join(' ').replace(/\s+/g, ' ').trim();
@@ -85,6 +122,7 @@ function bindVideoEvents() {
 
 // YouTube SPA navigasyonu: yeni videoya geçişte offscreen state'ini temizle
 window.addEventListener('yt-navigate-finish', () => {
+    if (!extAlive()) return;
     lastSentRawText = "";
     captionEvents = [];
     sendToOffscreen('RESET');
@@ -115,9 +153,9 @@ function sendClockCaption(rawText) {
     sendToOffscreen('CAPTION_TEXT', { text: rawText });
 }
 
-setInterval(() => {
+const captionPollTimer = setInterval(() => {
     // Görünürken MutationObserver hassas çalışır; bu poller sadece gizliyken devrede
-    if (document.visibilityState !== 'hidden' || !captionEvents.length) return;
+    if (!extAlive() || document.visibilityState !== 'hidden' || !captionEvents.length) return;
 
     const video = document.querySelector('video');
     if (!video || video.paused) return;
